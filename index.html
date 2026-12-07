@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Earth Wire Protection Simulation — Electric Shock &amp; Fuse Safety</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      min-height: 320px;
+      max-height: 540px;
+    }
+    @media (max-width: 640px) {
+      .canvas-wrap {
+        aspect-ratio: 4 / 3;
+        min-height: 280px;
+      }
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    .toggle-track {
+      transition: background-color 0.2s ease;
+    }
+    .toggle-thumb {
+      transition: transform 0.2s ease;
+    }
+    @keyframes pulseDanger {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+    }
+    .danger-pulse {
+      animation: pulseDanger 1.2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-5 space-y-4">
+
+    <!-- Header -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+          ⏚
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">
+            Earth Wire Protection Simulation
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500">
+            220 V Mains Circuit &bull; Metal-Cased Appliance Leakage &amp; Electric Shock Safety
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span id="statusBadge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+          <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <span id="statusText">SAFE — NORMAL OPERATION</span>
+        </span>
+        <button id="soundToggleBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition flex items-center gap-1.5" title="Toggle synthesized sound effects">
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">Sound On</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Quick Presets Bar -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
+          Quick Scenarios:
+        </span>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full sm:w-auto flex-1 max-w-4xl">
+          <button id="presetNormal" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition text-left flex items-center gap-2">
+            <span class="text-base">✅</span>
+            <span>1. Normal Operation</span>
+          </button>
+          <button id="presetShock" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-red-300 bg-red-50 text-red-800 hover:bg-red-100 transition text-left flex items-center gap-2">
+            <span class="text-base">⚡</span>
+            <span>2. Leakage — NO Earth Wire</span>
+          </button>
+          <button id="presetProtected" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 transition text-left flex items-center gap-2">
+            <span class="text-base">🛡️</span>
+            <span>3. Leakage — WITH Earth Wire</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- Left: Interactive Canvas Schematic -->
+      <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 font-medium">
+              <span class="w-4 h-1.5 rounded bg-amber-700 inline-block"></span> Live (220 V)
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-medium">
+              <span class="w-4 h-1.5 rounded bg-blue-600 inline-block"></span> Neutral (0 V)
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-medium">
+              <span class="w-4 h-1.5 rounded bg-emerald-600 inline-block border border-yellow-400"></span> Earth (0 V)
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-medium">
+              <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Fault / Shock Current
+            </span>
+          </div>
+          <span class="text-slate-400 hidden sm:inline">Tip: Click the switch, earth wire, or person on the diagram</span>
+        </div>
+
+        <div class="canvas-wrap bg-slate-900" id="canvasContainer">
+          <canvas id="simCanvas" aria-label="Interactive electrical safety circuit diagram"></canvas>
+        </div>
+
+        <!-- Live Telemetry Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 border-t border-slate-200 bg-slate-50">
+          <div class="p-3">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Metal Case Voltage</div>
+            <div id="readoutCaseV" class="text-lg font-bold text-emerald-700 mt-0.5">0 V</div>
+            <div id="readoutCaseSub" class="text-[11px] text-slate-500">Safe to touch</div>
+          </div>
+          <div class="p-3">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Current Through Body</div>
+            <div id="readoutBodyI" class="text-lg font-bold text-emerald-700 mt-0.5">0 mA</div>
+            <div id="readoutBodySub" class="text-[11px] text-slate-500">No electric shock</div>
+          </div>
+          <div class="p-3">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Earth Wire Current</div>
+            <div id="readoutEarthI" class="text-lg font-bold text-slate-700 mt-0.5">0.0 A</div>
+            <div id="readoutEarthSub" class="text-[11px] text-slate-500">Standby (0.5 Ω path)</div>
+          </div>
+          <div class="p-3">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">13 A Fuse Status</div>
+            <div id="readoutFuse" class="text-lg font-bold text-emerald-700 mt-0.5">Intact</div>
+            <div id="readoutFuseSub" class="text-[11px] text-slate-500">Live current: 4.4 A</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Controls Panel -->
+      <div class="lg:col-span-4 space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700">Circuit Controls</h2>
+            <button id="resetAllBtn" type="button" class="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline">
+              Reset All
+            </button>
+          </div>
+
+          <!-- Mains Switch -->
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <div class="text-sm font-semibold text-slate-800">Mains Power Switch</div>
+              <div class="text-xs text-slate-500">220 V AC supply (Live wire)</div>
+            </div>
+            <button id="togglePower" type="button" role="switch" aria-checked="true" class="toggle-track relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-emerald-600 p-1">
+              <span class="toggle-thumb inline-block h-5 w-5 rounded-full bg-white shadow transform translate-x-5"></span>
+            </button>
+          </div>
+
+          <!-- Earth Wire -->
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <div class="text-sm font-semibold text-slate-800">Earth Wire (⏚)</div>
+              <div class="text-xs text-slate-500">Connects metal case to ground (0.5 Ω)</div>
+            </div>
+            <button id="toggleEarth" type="button" role="switch" aria-checked="true" class="toggle-track relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-emerald-600 p-1">
+              <span class="toggle-thumb inline-block h-5 w-5 rounded-full bg-white shadow transform translate-x-5"></span>
+            </button>
+          </div>
+
+          <!-- Insulation Fault -->
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <div class="text-sm font-semibold text-slate-800">Electric Leakage (Fault)</div>
+              <div class="text-xs text-slate-500">Loose Live wire touches metal case</div>
+            </div>
+            <button id="toggleFault" type="button" role="switch" aria-checked="false" class="toggle-track relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-slate-300 p-1">
+              <span class="toggle-thumb inline-block h-5 w-5 rounded-full bg-white shadow transform translate-x-0"></span>
+            </button>
+          </div>
+
+          <!-- Person Touching -->
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <div class="text-sm font-semibold text-slate-800">Person Touches Metal Case</div>
+              <div class="text-xs text-slate-500">Hand contacts exterior metal casing</div>
+            </div>
+            <button id="toggleTouch" type="button" role="switch" aria-checked="false" class="toggle-track relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full bg-slate-300 p-1">
+              <span class="toggle-thumb inline-block h-5 w-5 rounded-full bg-white shadow transform translate-x-0"></span>
+            </button>
+          </div>
+
+          <!-- Body Resistance -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="bodyResSelect" class="text-sm font-semibold text-slate-800">Skin Condition (R<sub>body</sub>)</label>
+              <span id="bodyResLabel" class="text-xs font-bold text-slate-600">1,000 Ω</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5" id="bodyResSelect">
+              <button type="button" data-res="2000" class="res-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100">
+                Dry (2 kΩ)
+              </button>
+              <button type="button" data-res="1000" class="res-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-blue-600 bg-blue-600 text-white">
+                Normal (1 kΩ)
+              </button>
+              <button type="button" data-res="500" class="res-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100">
+                Wet (500 Ω)
+              </button>
+            </div>
+          </div>
+
+          <!-- Replace Fuse Action -->
+          <button id="replaceFuseBtn" type="button" disabled class="w-full py-2.5 px-4 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 bg-slate-200 text-slate-400 cursor-not-allowed">
+            <span>🔧</span>
+            <span id="replaceFuseLabel">Fuse Intact (13 A)</span>
+          </button>
+        </div>
+
+        <!-- Physics Formula Quick Reference -->
+        <div class="bg-slate-800 text-slate-100 rounded-2xl shadow-sm p-4 space-y-2 text-xs">
+          <div class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">Key Comparison (Ohm's Law: I = V / R)</div>
+          <div class="flex justify-between py-1 border-b border-slate-700">
+            <span class="text-slate-300">Without Earth (through body):</span>
+            <span id="formulaBody" class="font-mono font-bold text-red-300">220 V / 1000 Ω = 0.22 A</span>
+          </div>
+          <div class="flex justify-between py-1 border-b border-slate-700">
+            <span class="text-slate-300">With Earth (through earth wire):</span>
+            <span class="font-mono font-bold text-emerald-300">220 V / 0.5 Ω = 440 A</span>
+          </div>
+          <p class="text-slate-300 leading-relaxed pt-1">
+            A current as small as <strong class="text-white">50–100 mA (0.05–0.1 A)</strong> can be fatal to humans, yet it is far too small to blow a <strong class="text-white">13 A fuse</strong>. The low-resistance earth wire creates a huge <strong class="text-emerald-300">440 A</strong> surge that melts the fuse immediately!
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dynamic Physics Explanation Banner -->
+    <section id="explanationCard" class="bg-white rounded-2xl shadow-sm border-l-4 border-emerald-500 p-4 sm:p-5 transition-colors">
+      <div class="flex items-start gap-3">
+        <div id="expIcon" class="text-2xl shrink-0 mt-0.5">✅</div>
+        <div class="space-y-1">
+          <h3 id="expTitle" class="text-base font-bold text-slate-900">
+            Normal Operation — Appliance is Safe
+          </h3>
+          <p id="expBody" class="text-sm text-slate-600 leading-relaxed">
+            Current flows safely through the Live wire (brown), powers the heating element (4.4 A), and returns via the Neutral wire (blue). The metal casing is insulated from the Live wire and stays at 0 V.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    (() => {
+      // --- Simulation Constants ---
+      const MAINS_V = 220;
+      const LOAD_R = 50;        // 220V / 50Ω = 4.4 A normal appliance current
+      const EARTH_R = 0.5;      // Very low resistance earth wire
+      const FUSE_RATING = 13;   // 13 A UK/HK standard fuse
+      const FUSE_MELT_DURATION = 1.6; // seconds of visible surge animation before fuse snaps
+
+      // --- State ---
+      const state = {
+        powerOn: true,
+        earthConnected: true,
+        faultActive: false,
+        personTouching: false,
+        bodyR: 1000,
+        fuseBlown: false,
+        fuseMelting: false,
+        fuseHeat: 0, // 0 to 1
+        soundOn: true,
+        time: 0,
+        armProgress: 0, // 0 = down, 1 = touching case
+        lastTs: 0
+      };
+
+      // --- Audio (Web Audio API, synthesized, no external files) ---
+      let audioCtx = null;
+      let shockOsc = null;
+      let shockGain = null;
+
+      function ensureAudio() {
+        if (!state.soundOn) return null;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) {
+          return null;
+        }
+        return audioCtx;
+      }
+
+      function playPopSound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        try {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(320, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(45, ctx.currentTime + 0.22);
+          gain.gain.setValueAtTime(0.22, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.26);
+        } catch (e) {}
+      }
+
+      function updateShockHum(active) {
+        if (!state.soundOn || !active) {
+          if (shockGain && audioCtx) {
+            try {
+              shockGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.04);
+            } catch (e) {}
+          }
+          return;
+        }
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        try {
+          if (!shockOsc) {
+            shockOsc = ctx.createOscillator();
+            shockGain = ctx.createGain();
+            shockOsc.type = 'sawtooth';
+            shockOsc.frequency.value = 100; // 50Hz mains buzz harmonic
+            shockGain.gain.value = 0.0001;
+            shockOsc.connect(shockGain);
+            shockGain.connect(ctx.destination);
+            shockOsc.start();
+          }
+          shockGain.gain.setTargetAtTime(0.06, ctx.currentTime, 0.05);
+        } catch (e) {}
+      }
+
+      // --- Derived Physics ---
+      function computePhysics() {
+        const liveSupplyActive = state.powerOn && !state.fuseBlown;
+        const loadCurrent = liveSupplyActive ? (MAINS_V / LOAD_R) : 0;
+
+        let caseVoltage = 0;
+        let earthCurrent = 0;
+        let bodyCurrent = 0;
+        let isShock = false;
+        let isEarthSurge = false;
+        let isLiveHazard = false;
+
+        if (liveSupplyActive && state.faultActive) {
+          if (state.earthConnected) {
+            // Low-resistance path through Earth wire!
+            // During the brief surge before fuse blows:
+            isEarthSurge = true;
+            earthCurrent = MAINS_V / EARTH_R; // 440 A
+            // Voltage on case is kept very low due to earth wire (negligible vs 220V)
+            caseVoltage = 2; // tiny voltage drop across earth wire during surge
+            bodyCurrent = state.personTouching ? (caseVoltage / state.bodyR) : 0;
+          } else {
+            // NO Earth wire: metal case rises to full mains voltage!
+            caseVoltage = MAINS_V;
+            isLiveHazard = true;
+            if (state.personTouching) {
+              bodyCurrent = MAINS_V / state.bodyR; // e.g., 0.22 A = 220 mA
+              isShock = true;
+            }
+          }
+        }
+
+        const totalLiveCurrent = liveSupplyActive ? (loadCurrent + earthCurrent + bodyCurrent) : 0;
+
+        return {
+          liveSupplyActive,
+          loadCurrent,
+          caseVoltage,
+          earthCurrent,
+          bodyCurrent,
+          totalLiveCurrent,
+          isShock,
+          isEarthSurge,
+          isLiveHazard
+        };
+      }
+
+      // --- DOM Elements ---
+      const canvas = document.getElementById('simCanvas');
+      const ctx = canvas.getContext('2d');
+      const canvasContainer = document.getElementById('canvasContainer');
+
+      const elStatusBadge = document.getElementById('statusBadge');
+      const elStatusDot = document.getElementById('statusDot');
+      const elStatusText = document.getElementById('statusText');
+
+      const elReadoutCaseV = document.getElementById('readoutCaseV');
+      const elReadoutCaseSub = document.getElementById('readoutCaseSub');
+      const elReadoutBodyI = document.getElementById('readoutBodyI');
+      const elReadoutBodySub = document.getElementById('readoutBodySub');
+      const elReadoutEarthI = document.getElementById('readoutEarthI');
+      const elReadoutEarthSub = document.getElementById('readoutEarthSub');
+      const elReadoutFuse = document.getElementById('readoutFuse');
+      const elReadoutFuseSub = document.getElementById('readoutFuseSub');
+
+      const elExpCard = document.getElementById('explanationCard');
+      const elExpIcon = document.getElementById('expIcon');
+      const elExpTitle = document.getElementById('expTitle');
+      const elExpBody = document.getElementById('expBody');
+
+      const btnPower = document.getElementById('togglePower');
+      const btnEarth = document.getElementById('toggleEarth');
+      const btnFault = document.getElementById('toggleFault');
+      const btnTouch = document.getElementById('toggleTouch');
+      const btnReplaceFuse = document.getElementById('replaceFuseBtn');
+      const elReplaceFuseLabel = document.getElementById('replaceFuseLabel');
+      const elBodyResLabel = document.getElementById('bodyResLabel');
+      const elFormulaBody = document.getElementById('formulaBody');
+
+      const btnSound = document.getElementById('soundToggleBtn');
+      const elSoundIcon = document.getElementById('soundIcon');
+      const elSoundLabel = document.getElementById('soundLabel');
+
+      // --- UI Sync ---
+      function setSwitchUI(btn, checked, activeBg) {
+        btn.setAttribute('aria-checked', String(checked));
+        const thumb = btn.querySelector('.toggle-thumb');
+        btn.classList.remove('bg-emerald-600', 'bg-red-600', 'bg-amber-500', 'bg-blue-600', 'bg-slate-300');
+        btn.classList.add(checked ? activeBg : 'bg-slate-300');
+        thumb.style.transform = checked ? 'translateX(20px)' : 'translateX(0px)';
+      }
+
+      function updateUI() {
+        const phys = computePhysics();
+
+        setSwitchUI(btnPower, state.powerOn, 'bg-emerald-600');
+        setSwitchUI(btnEarth, state.earthConnected, 'bg-emerald-600');
+        setSwitchUI(btnFault, state.faultActive, 'bg-red-600');
+        setSwitchUI(btnTouch, state.personTouching, 'bg-blue-600');
+
+        // Body resistance buttons
+        elBodyResLabel.textContent = state.bodyR.toLocaleString() + ' Ω';
+        const sampleI = (MAINS_V / state.bodyR).toFixed(2);
+        elFormulaBody.textContent = `220 V / ${state.bodyR} Ω = ${sampleI} A`;
+        document.querySelectorAll('.res-btn').forEach(b => {
+          const val = Number(b.dataset.res);
+          if (val === state.bodyR) {
+            b.className = 'res-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-blue-600 bg-blue-600 text-white';
+          } else {
+            b.className = 'res-btn px-2 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100';
+          }
+        });
+
+        // Fuse button
+        if (state.fuseBlown) {
+          btnReplaceFuse.disabled = false;
+          btnReplaceFuse.className = 'w-full py-2.5 px-4 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-white shadow-sm cursor-pointer';
+          elReplaceFuseLabel.textContent = 'Replace Blown 13 A Fuse';
+        } else {
+          btnReplaceFuse.disabled = true;
+          btnReplaceFuse.className = 'w-full py-2.5 px-4 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 bg-slate-200 text-slate-400 cursor-not-allowed';
+          elReplaceFuseLabel.textContent = state.fuseMelting ? 'Fuse Melting...' : 'Fuse Intact (13 A)';
+        }
+
+        // Readouts
+        elReadoutCaseV.textContent = phys.caseVoltage + ' V';
+        if (phys.caseVoltage >= 50) {
+          elReadoutCaseV.className = 'text-lg font-bold text-red-600 mt-0.5';
+          elReadoutCaseSub.textContent = 'DANGER: Live metal case!';
+        } else if (phys.isEarthSurge) {
+          elReadoutCaseV.className = 'text-lg font-bold text-amber-600 mt-0.5';
+          elReadoutCaseSub.textContent = 'Kept low by Earth wire';
+        } else {
+          elReadoutCaseV.className = 'text-lg font-bold text-emerald-700 mt-0.5';
+          elReadoutCaseSub.textContent = 'Safe potential (0 V)';
+        }
+
+        const bodyMa = Math.round(phys.bodyCurrent * 1000);
+        elReadoutBodyI.textContent = bodyMa + ' mA';
+        if (phys.isShock) {
+          elReadoutBodyI.className = 'text-lg font-bold text-red-600 mt-0.5';
+          elReadoutBodySub.textContent = bodyMa >= 100 ? 'LETHAL ELECTRIC SHOCK!' : 'Severe electric shock!';
+        } else {
+          elReadoutBodyI.className = 'text-lg font-bold text-emerald-700 mt-0.5';
+          elReadoutBodySub.textContent = phys.isEarthSurge ? 'Bypassed by Earth wire' : 'No shock current';
+        }
+
+        elReadoutEarthI.textContent = phys.earthCurrent.toFixed(1) + ' A';
+        if (phys.isEarthSurge) {
+          elReadoutEarthI.className = 'text-lg font-bold text-amber-600 mt-0.5';
+          elReadoutEarthSub.textContent = 'HUGE SURGE (> 13 A)!';
+        } else if (!state.earthConnected) {
+          elReadoutEarthI.className = 'text-lg font-bold text-slate-400 mt-0.5';
+          elReadoutEarthSub.textContent = 'Disconnected!';
+        } else {
+          elReadoutEarthI.className = 'text-lg font-bold text-slate-700 mt-0.5';
+          elReadoutEarthSub.textContent = 'Connected (0.5 Ω path)';
+        }
+
+        if (state.fuseBlown) {
+          elReadoutFuse.textContent = 'BLOWN';
+          elReadoutFuse.className = 'text-lg font-bold text-amber-600 mt-0.5';
+          elReadoutFuseSub.textContent = 'Circuit safely cut off';
+        } else if (state.fuseMelting) {
+          elReadoutFuse.textContent = 'MELTING!';
+          elReadoutFuse.className = 'text-lg font-bold text-red-600 mt-0.5';
+          elReadoutFuseSub.textContent = `Surge: ${phys.totalLiveCurrent.toFixed(0)} A >> 13 A`;
+        } else {
+          elReadoutFuse.textContent = 'Intact';
+          elReadoutFuse.className = 'text-lg font-bold text-emerald-700 mt-0.5';
+          elReadoutFuseSub.textContent = `Live current: ${phys.totalLiveCurrent.toFixed(2)} A`;
+        }
+
+        // Status Badge & Explanation Card
+        elStatusBadge.classList.remove('danger-pulse');
+        if (phys.isShock) {
+          elStatusBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-red-600 text-white border border-red-700 danger-pulse';
+          elStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-yellow-300';
+          elStatusText.textContent = 'ELECTRIC SHOCK! CURRENT FLOWING THROUGH BODY';
+
+          elExpCard.className = 'bg-red-50 rounded-2xl shadow-sm border-l-4 border-red-600 p-4 sm:p-5';
+          elExpIcon.textContent = '⚡';
+          elExpTitle.textContent = 'DANGER: Electric Shock Without Earth Wire!';
+          elExpBody.innerHTML =
+            `Because there is <strong>no earth wire</strong>, the leaked Live wire raises the metal case to <strong>220 V</strong>. ` +
+            `When the person touches the metal case, their body completes a path to the ground, driving <strong>${bodyMa} mA (${phys.bodyCurrent.toFixed(2)} A)</strong> through their body to Earth. ` +
+            `Notice that the <strong>13 A fuse does NOT blow</strong> because total Live current is only ${(phys.totalLiveCurrent).toFixed(2)} A — far below 13 A, yet already lethal to a human!`;
+        } else if (phys.isEarthSurge) {
+          elStatusBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-amber-100 text-amber-900 border border-amber-300';
+          elStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+          elStatusText.textContent = 'FAULT SURGE THROUGH EARTH WIRE — FUSE MELTING!';
+
+          elExpCard.className = 'bg-amber-50 rounded-2xl shadow-sm border-l-4 border-amber-500 p-4 sm:p-5';
+          elExpIcon.textContent = '🛡️';
+          elExpTitle.textContent = 'Earth Wire Diverting Fault Current — Blowing the Fuse...';
+          elExpBody.innerHTML =
+            `The Live wire has leaked onto the metal case, but the <strong>Earth wire</strong> provides a very low-resistance path (<strong>0.5 Ω</strong>) directly to the ground. ` +
+            `A massive <strong>440 A</strong> surge bypasses the person and rushes through the Earth wire. Because 440 A far exceeds the <strong>13 A fuse rating</strong>, the fuse heats up and melts immediately!`;
+        } else if (state.fuseBlown) {
+          elStatusBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+          elStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+          elStatusText.textContent = 'PROTECTED — FUSE BLOWN, LIVE SUPPLY CUT OFF';
+
+          elExpCard.className = 'bg-emerald-50 rounded-2xl shadow-sm border-l-4 border-emerald-600 p-4 sm:p-5';
+          elExpIcon.textContent = '🛡️';
+          elExpTitle.textContent = 'Person Protected! The Earth Wire & Fuse Isolated the Hazard';
+          elExpBody.innerHTML =
+            `The huge fault current through the low-resistance Earth wire melted the <strong>13 A fuse</strong> in the Live wire, completely disconnecting the 220 V supply. ` +
+            `The metal casing is now at <strong>0 V</strong> and safe to touch. Fix the fault (turn off Electric Leakage) and click <strong>Replace Blown 13 A Fuse</strong> to restore power.`;
+        } else if (phys.isLiveHazard) {
+          elStatusBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-orange-100 text-orange-900 border border-orange-300';
+          elStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-orange-500';
+          elStatusText.textContent = 'HIDDEN DANGER — METAL CASE IS LIVE (220 V)!';
+
+          elExpCard.className = 'bg-orange-50 rounded-2xl shadow-sm border-l-4 border-orange-500 p-4 sm:p-5';
+          elExpIcon.textContent = '⚠️';
+          elExpTitle.textContent = 'Hidden Shock Hazard: Metal Case is Live at 220 V!';
+          elExpBody.innerHTML =
+            `The Live wire is touching the metal casing, and the <strong>Earth wire is disconnected</strong>. Because no current is leaking to ground yet, the appliance keeps running and the fuse does not blow! ` +
+            `Toggle <strong>Person Touches Metal Case</strong> (or click the person) to see current flow through the body to the ground.`;
+        } else if (!state.powerOn) {
+          elStatusBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-slate-200 text-slate-700 border border-slate-300';
+          elStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+          elStatusText.textContent = 'POWER OFF — CIRCUIT ISOLATED';
+
+          elExpCard.className = 'bg-slate-50 rounded-2xl shadow-sm border-l-4 border-slate-400 p-4 sm:p-5';
+          elExpIcon.textContent = '🔌';
+          elExpTitle.textContent = 'Mains Switch is OFF';
+          elExpBody.innerHTML =
+            `The switch on the Live wire is open, so the 220 V supply is disconnected from the appliance. Turn on the <strong>Mains Power Switch</strong> to energize the circuit.`;
+        } else {
+          elStatusBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
+          elStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+          elStatusText.textContent = 'SAFE — NORMAL OPERATION';
+
+          elExpCard.className = 'bg-white rounded-2xl shadow-sm border-l-4 border-emerald-500 p-4 sm:p-5';
+          elExpIcon.textContent = '✅';
+          elExpTitle.textContent = 'Normal Operation — Appliance is Safe';
+          elExpBody.innerHTML =
+            `Current (<strong>4.4 A</strong>) flows from the 220 V Live wire (brown) through the intact 13 A fuse and heating element, returning via the Neutral wire (blue). ` +
+            `There is no electrical leakage, so the metal casing stays at <strong>0 V</strong> and is completely safe to touch.`;
+        }
+
+        updateShockHum(phys.isShock);
+      }
+
+      // --- Canvas Layout & Hitboxes (normalized to 960 x 600 logical coordinate space) ---
+      const W = 960;
+      const H = 600;
+      const hitboxes = {
+        switch: { x: 175, y: 150, w: 95, h: 85 },
+        earth: { x: 240, y: 405, w: 190, h: 90 },
+        person: { x: 675, y: 155, w: 215, h: 355 },
+        appliance: { x: 430, y: 150, w: 235, h: 260 }
+      };
+
+      function resizeCanvas() {
+        const rect = canvasContainer.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.round(rect.width * dpr));
+        canvas.height = Math.max(1, Math.round(rect.height * dpr));
+      }
+
+      // Helper: draw moving current particles along a polyline
+      function drawFlowParticles(points, offset, spacing, color, radius, glowColor) {
+        // Calculate segment lengths
+        const segs = [];
+        let totalLen = 0;
+        for (let i = 0; i < points.length - 1; i++) {
+          const dx = points[i + 1][0] - points[i][0];
+          const dy = points[i + 1][1] - points[i][1];
+          const len = Math.hypot(dx, dy);
+          segs.push({ x1: points[i][0], y1: points[i][1], dx, dy, len, start: totalLen });
+          totalLen += len;
+        }
+        if (totalLen <= 0) return;
+
+        ctx.save();
+        if (glowColor) {
+          ctx.shadowColor = glowColor;
+          ctx.shadowBlur = 10;
+        }
+        ctx.fillStyle = color;
+
+        let d = ((offset % spacing) + spacing) % spacing;
+        while (d < totalLen) {
+          // Find segment
+          for (let i = 0; i < segs.length; i++) {
+            const s = segs[i];
+            if (d >= s.start && d <= s.start + s.len) {
+              const t = (d - s.start) / (s.len || 1);
+              const px = s.x1 + s.dx * t;
+              const py = s.y1 + s.dy * t;
+              const ang = Math.atan2(s.dy, s.dx);
+
+              // Draw chevron/arrow dot
+              ctx.save();
+              ctx.translate(px, py);
+              ctx.rotate(ang);
+              ctx.beginPath();
+              ctx.moveTo(radius * 1.4, 0);
+              ctx.lineTo(-radius * 0.9, -radius * 0.9);
+              ctx.lineTo(-radius * 0.4, 0);
+              ctx.lineTo(-radius * 0.9, radius * 0.9);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+              break;
+            }
+          }
+          d += spacing;
+        }
+        ctx.restore();
+      }
+
+      function drawGroundSymbol(x, y, color) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + 18);
+        ctx.moveTo(x - 22, y + 18);
+        ctx.lineTo(x + 22, y + 18);
+        ctx.moveTo(x - 14, y + 27);
+        ctx.lineTo(x + 14, y + 27);
+        ctx.moveTo(x - 6, y + 36);
+        ctx.lineTo(x + 6, y + 36);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawLightningBolt(x, y, scale, color) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(2, -16);
+        ctx.lineTo(-10, 2);
+        ctx.lineTo(-1, 2);
+        ctx.lineTo(-6, 17);
+        ctx.lineTo(11, -3);
+        ctx.lineTo(1, -3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawScene() {
+        const phys = computePhysics();
+        const cw = canvas.width;
+        const ch = canvas.height;
+        ctx.clearRect(0, 0, cw, ch);
+
+        // Scale uniformly to fit W x H centered
+        const scale = Math.min(cw / W, ch / H);
+        const ox = (cw - W * scale) / 2;
+        const oy = (ch - H * scale) / 2;
+
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.scale(scale, scale);
+
+        // Background
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle engineering grid
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
+        ctx.lineWidth = 1;
+        for (let gx = 40; gx < W; gx += 40) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, H);
+          ctx.stroke();
+        }
+        for (let gy = 40; gy < H; gy += 40) {
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(W, gy);
+          ctx.stroke();
+        }
+
+        // Floor / Ground Plane
+        const floorY = 510;
+        const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+        floorGrad.addColorStop(0, '#1e293b');
+        floorGrad.addColorStop(1, '#0b1120');
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, floorY, W, H - floorY);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, floorY);
+        ctx.lineTo(W, floorY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GROUND / EARTH (0 V)', W / 2, floorY + 26);
+
+        // ===========================
+        // 1. MAINS SUPPLY BOX (Left)
+        // ===========================
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(26, 110, 118, 345, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 15px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('MAINS', 85, 138);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 16px Inter, sans-serif';
+        ctx.fillText('220 V AC', 85, 160);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.fillText('50 Hz Supply', 85, 178);
+
+        // Terminals inside Mains box
+        // L terminal (144, 150) -> wait let's put L at y=205, N at y=340, E at y=425
+        const L_Y = 200;
+        const N_Y = 345;
+        const E_Y = 430;
+
+        // Terminal labels
+        const drawTerminal = (x, y, label, col) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(x, y, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = 'bold 13px Inter, sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText(label, x - 14, y + 4);
+        };
+        drawTerminal(144, L_Y, 'Live (L)', '#d97706');
+        drawTerminal(144, N_Y, 'Neutral (N)', '#3b82f6');
+        // Draw Earth terminal and label above wire to avoid overlap
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(144, E_Y, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('Earth (E)', 130, E_Y - 12);
+
+        // Earth connection from Mains E terminal down to ground
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(85, E_Y);
+        ctx.lineTo(136, E_Y);
+        ctx.moveTo(85, E_Y);
+        ctx.lineTo(85, floorY);
+        ctx.stroke();
+        drawGroundSymbol(85, floorY + 6, '#22c55e');
+
+        // ===========================
+        // 2. LIVE WIRE, SWITCH & FUSE
+        // ===========================
+        const liveWireColor = '#b45309'; // Brown
+        const liveEnergizedColor = '#f59e0b';
+
+        // Segment 1: Mains L to Switch left
+        ctx.strokeStyle = state.powerOn ? liveEnergizedColor : liveWireColor;
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(144, L_Y);
+        ctx.lineTo(190, L_Y);
+        ctx.stroke();
+
+        // Switch Box (x=190 to 255)
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(180, L_Y - 42, 85, 72, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(state.powerOn ? 'SWITCH ON' : 'SWITCH OFF', 222, L_Y - 26);
+
+        // Switch contacts
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(195, L_Y, 4.5, 0, Math.PI * 2);
+        ctx.arc(250, L_Y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Switch lever
+        ctx.strokeStyle = state.powerOn ? '#34d399' : '#f87171';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(195, L_Y);
+        if (state.powerOn) {
+          ctx.lineTo(250, L_Y);
+        } else {
+          ctx.lineTo(244, L_Y - 22);
+        }
+        ctx.stroke();
+
+        // Segment 2: Switch to Fuse
+        ctx.strokeStyle = state.powerOn ? liveEnergizedColor : liveWireColor;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(250, L_Y);
+        ctx.lineTo(290, L_Y);
+        ctx.stroke();
+
+        // Fuse Component (x=290 to 378)
+        ctx.fillStyle = state.fuseBlown ? 'rgba(239, 68, 68, 0.14)' : '#1e293b';
+        ctx.strokeStyle = state.fuseBlown ? '#ef4444' : (state.fuseMelting ? '#f59e0b' : '#94a3b8');
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(290, L_Y - 20, 88, 40, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Fuse caps
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(290, L_Y - 20, 12, 40);
+        ctx.fillRect(366, L_Y - 20, 12, 40);
+
+        // Fuse filament
+        if (state.fuseBlown) {
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(302, L_Y);
+          ctx.lineTo(324, L_Y - 5);
+          ctx.moveTo(366, L_Y);
+          ctx.lineTo(345, L_Y + 6);
+          ctx.stroke();
+
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = 'bold 12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('13 A FUSE BLOWN!', 334, L_Y - 28);
+        } else {
+          ctx.save();
+          if (state.fuseMelting) {
+            ctx.strokeStyle = '#fef08a';
+            ctx.shadowColor = '#ef4444';
+            ctx.shadowBlur = 14 + state.fuseHeat * 14;
+            ctx.lineWidth = 4;
+          } else {
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 3;
+          }
+          ctx.beginPath();
+          ctx.moveTo(302, L_Y);
+          ctx.lineTo(366, L_Y);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = state.fuseMelting ? '#fde047' : '#cbd5e1';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(state.fuseMelting ? 'MELTING! (440 A)' : '13 A FUSE', 334, L_Y - 28);
+        }
+
+        // Segment 3: Fuse to Appliance Load
+        ctx.strokeStyle = phys.liveSupplyActive ? liveEnergizedColor : liveWireColor;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(378, L_Y);
+        ctx.lineTo(485, L_Y);
+        ctx.stroke();
+
+        // ===========================
+        // 3. METAL-CASED APPLIANCE
+        // ===========================
+        const appX = 440;
+        const appY = 155;
+        const appW = 215;
+        const appH = 245;
+
+        // Glow if casing is LIVE!
+        ctx.save();
+        if (phys.caseVoltage >= 50) {
+          const pulse = 0.55 + 0.45 * Math.sin(state.time * 10);
+          ctx.shadowColor = `rgba(239, 68, 68, ${pulse})`;
+          ctx.shadowBlur = 28;
+        } else if (phys.isEarthSurge) {
+          ctx.shadowColor = 'rgba(251, 191, 36, 0.8)';
+          ctx.shadowBlur = 20;
+        }
+
+        // Outer Metal Casing
+        const caseGrad = ctx.createLinearGradient(appX, appY, appX + appW, appY + appH);
+        if (phys.caseVoltage >= 50) {
+          caseGrad.addColorStop(0, '#7f1d1d');
+          caseGrad.addColorStop(0.5, '#991b1b');
+          caseGrad.addColorStop(1, '#450a0a');
+        } else {
+          caseGrad.addColorStop(0, '#64748b');
+          caseGrad.addColorStop(0.5, '#475569');
+          caseGrad.addColorStop(1, '#334155');
+        }
+        ctx.fillStyle = caseGrad;
+        ctx.strokeStyle = phys.caseVoltage >= 50 ? '#ef4444' : '#cbd5e1';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.roundRect(appX, appY, appW, appH, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Inner Cutaway Chamber
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(appX + 20, appY + 26, appW - 40, appH - 52, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // Appliance Stand / Rubber Feet (insulating stand so fault doesn't auto-earth through table)
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(appX + 24, appY + appH, 24, 18);
+        ctx.fillRect(appX + appW - 48, appY + appH, 24, 18);
+        // Insulating Table
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        ctx.fillRect(appX - 10, appY + appH + 18, appW + 20, 92);
+        ctx.strokeRect(appX - 10, appY + appH + 18, appW + 20, 92);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Insulating Bench / Stand', appX + appW / 2, appY + appH + 68);
+
+        // Metal Case Label
+        ctx.fillStyle = phys.caseVoltage >= 50 ? '#fecaca' : '#f1f5f9';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('METAL-CASED APPLIANCE', appX + appW / 2, appY - 12);
+
+        if (phys.caseVoltage >= 50) {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.roundRect(appX + 42, appY + 4, 130, 20, 6);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.fillText('⚡ LIVE CASE: 220 V!', appX + 107, appY + 18);
+        }
+
+        // Heating Element / Load Coil inside appliance
+        const coilX = appX + 95;
+        ctx.strokeStyle = phys.liveSupplyActive ? '#fb923c' : '#64748b';
+        ctx.lineWidth = 5;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(485, L_Y);
+        ctx.lineTo(coilX, L_Y);
+        // Zig-zag resistor coil
+        const zStart = L_Y + 16;
+        const zEnd = N_Y - 16;
+        const steps = 6;
+        const stepH = (zEnd - zStart) / steps;
+        ctx.lineTo(coilX, zStart);
+        for (let i = 0; i < steps; i++) {
+          const dir = i % 2 === 0 ? 18 : -18;
+          ctx.lineTo(coilX + dir, zStart + (i + 0.5) * stepH);
+        }
+        ctx.lineTo(coilX, zEnd);
+        ctx.lineTo(coilX, N_Y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Heating', coilX + 24, (L_Y + N_Y) / 2 - 4);
+        ctx.fillText('Element', coilX + 24, (L_Y + N_Y) / 2 + 10);
+        ctx.fillText('(50 Ω)', coilX + 24, (L_Y + N_Y) / 2 + 24);
+
+        // ===========================
+        // 4. NEUTRAL WIRE (Blue)
+        // ===========================
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(coilX, N_Y);
+        ctx.lineTo(144, N_Y);
+        ctx.stroke();
+
+        // ===========================
+        // 5. INSULATION FAULT (LIVE -> METAL CASE)
+        // ===========================
+        if (state.faultActive) {
+          // Loose live branch touching top-right inner metal casing
+          ctx.strokeStyle = phys.liveSupplyActive ? '#ef4444' : '#b45309';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(510, L_Y);
+          ctx.quadraticCurveTo(548, L_Y - 26, 565, appY + 5);
+          ctx.stroke();
+
+          // Fault contact point & sparks
+          ctx.fillStyle = phys.liveSupplyActive ? '#fef08a' : '#f87171';
+          ctx.beginPath();
+          ctx.arc(565, appY + 5, 7, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (phys.liveSupplyActive) {
+            drawLightningBolt(586, appY + 18, 0.85, '#fde047');
+          }
+
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('LEAKAGE!', 578, appY + 42);
+        }
+
+        // ===========================
+        // 6. EARTH WIRE (Yellow/Green)
+        // ===========================
+        const earthBoltX = appX + 35;
+        const earthBoltY = appY + appH - 6;
+
+        // Metal bolt on casing
+        ctx.fillStyle = '#eab308';
+        ctx.beginPath();
+        ctx.arc(earthBoltX, earthBoltY, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const drawEarthSegment = (pts) => {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          // Green base
+          ctx.strokeStyle = '#16a34a';
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+          ctx.stroke();
+          // Yellow stripes
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 3.5;
+          ctx.setLineDash([10, 10]);
+          ctx.beginPath();
+          pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        if (state.earthConnected) {
+          drawEarthSegment([
+            [earthBoltX, earthBoltY],
+            [earthBoltX, E_Y],
+            [144, E_Y]
+          ]);
+          ctx.fillStyle = '#86efac';
+          ctx.font = 'bold 12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('EARTH WIRE CONNECTED (0.5 Ω)', 310, E_Y + 22);
+        } else {
+          // Broken / disconnected wire with clear gap
+          drawEarthSegment([[144, E_Y], [255, E_Y]]);
+          drawEarthSegment([[365, E_Y], [earthBoltX, E_Y], [earthBoltX, earthBoltY]]);
+
+          // Red X over the gap
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(298, E_Y - 12);
+          ctx.lineTo(322, E_Y + 12);
+          ctx.moveTo(322, E_Y - 12);
+          ctx.lineTo(298, E_Y + 12);
+          ctx.stroke();
+
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = 'bold 12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('NO EARTH WIRE (DISCONNECTED)', 310, E_Y + 26);
+        }
+
+        // ===========================
+        // 7. PERSON STANDING ON GROUND
+        // ===========================
+        const px = 775;
+        const headY = 235;
+        const shoulderY = 280;
+        const hipY = 390;
+        const footY = floorY;
+
+        // Shake slightly when getting shocked!
+        const jitterX = phys.isShock ? Math.sin(state.time * 55) * 3.5 : 0;
+        const jitterY = phys.isShock ? Math.cos(state.time * 62) * 2 : 0;
+
+        ctx.save();
+        ctx.translate(jitterX, jitterY);
+
+        const bodyColor = phys.isShock ? '#fca5a5' : '#e2e8f0';
+        const bodyStroke = phys.isShock ? '#ef4444' : '#94a3b8';
+
+        // Glow if shocked
+        if (phys.isShock) {
+          ctx.shadowColor = '#ef4444';
+          ctx.shadowBlur = 22;
+        }
+
+        // Head
+        ctx.fillStyle = bodyColor;
+        ctx.strokeStyle = bodyStroke;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(px, headY, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Facial expression
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#0f172a';
+        if (phys.isShock) {
+          // X eyes & shocked mouth
+          ctx.strokeStyle = '#991b1b';
+          ctx.lineWidth = 2.5;
+          const drawX = (cx, cy) => {
+            ctx.beginPath();
+            ctx.moveTo(cx - 4, cy - 4); ctx.lineTo(cx + 4, cy + 4);
+            ctx.moveTo(cx + 4, cy - 4); ctx.lineTo(cx - 4, cy + 4);
+            ctx.stroke();
+          };
+          drawX(px - 9, headY - 4);
+          drawX(px + 6, headY - 4);
+          ctx.beginPath();
+          ctx.arc(px - 2, headY + 10, 6, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          // Normal calm eyes & smile
+          ctx.beginPath();
+          ctx.arc(px - 9, headY - 4, 3, 0, Math.PI * 2);
+          ctx.arc(px + 6, headY - 4, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(px - 2, headY + 5, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+        }
+
+        // Torso
+        ctx.strokeStyle = bodyStroke;
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(px, headY + 28);
+        ctx.lineTo(px, hipY);
+        ctx.stroke();
+
+        // Legs standing on Ground
+        ctx.beginPath();
+        ctx.moveTo(px, hipY);
+        ctx.lineTo(px - 26, footY - 4);
+        ctx.moveTo(px, hipY);
+        ctx.lineTo(px + 26, footY - 4);
+        ctx.stroke();
+
+        // Right arm (relaxed)
+        ctx.beginPath();
+        ctx.moveTo(px, shoulderY + 6);
+        ctx.lineTo(px + 34, shoulderY + 65);
+        ctx.stroke();
+
+        // Left arm (interpolates between relaxed and touching metal case at x = appX + appW = 655, y = 285)
+        const handX = (px - 36) + (appX + appW - (px - 36)) * state.armProgress;
+        const handY = (shoulderY + 65) + (285 - (shoulderY + 65)) * state.armProgress;
+        ctx.beginPath();
+        ctx.moveTo(px, shoulderY + 6);
+        ctx.lineTo(handX, handY);
+        ctx.stroke();
+
+        // Hand dot
+        ctx.fillStyle = bodyColor;
+        ctx.beginPath();
+        ctx.arc(handX, handY, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ground symbol under person's feet
+        drawGroundSymbol(px, floorY + 6, phys.isShock ? '#ef4444' : '#64748b');
+
+        // Label above person
+        ctx.fillStyle = phys.isShock ? '#fca5a5' : '#cbd5e1';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          phys.isShock ? '⚡ ELECTRIC SHOCK!' : (state.personTouching ? 'Person (Touching Case)' : 'Person (Safe Distance)'),
+          px,
+          headY - 40
+        );
+
+        // Shock lightning bolts around person
+        if (phys.isShock) {
+          drawLightningBolt(handX + 8, handY - 24, 0.9, '#fde047');
+          drawLightningBolt(px + 42, shoulderY + 12, 0.85, '#fde047');
+          drawLightningBolt(px - 44, hipY + 20, 0.8, '#fde047');
+        }
+
+        ctx.restore();
+
+        // ===========================
+        // 8. ANIMATED CURRENT FLOWS
+        // ===========================
+        const speed = state.time * 110;
+
+        // A. Normal Load Current (Live -> Heating Coil -> Neutral)
+        if (phys.liveSupplyActive) {
+          const loadPath = [
+            [144, L_Y],
+            [coilX, L_Y],
+            [coilX, N_Y],
+            [144, N_Y]
+          ];
+          drawFlowParticles(loadPath, speed, 34, '#38bdf8', 4.5, '#0ea5e9');
+        }
+
+        // B. Earth Wire Fault Surge (Live -> Fault -> Metal Case -> Earth Wire -> Ground!)
+        if (phys.isEarthSurge) {
+          const surgePath = [
+            [144, L_Y],
+            [510, L_Y],
+            [565, appY + 5],
+            [appX + 10, appY + 5],
+            [appX + 10, appY + appH - 6],
+            [earthBoltX, earthBoltY],
+            [earthBoltX, E_Y],
+            [85, E_Y],
+            [85, floorY]
+          ];
+          // Thick bright surge highlight
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+          ctx.lineWidth = 14;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          surgePath.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+          ctx.stroke();
+          ctx.restore();
+
+          drawFlowParticles(surgePath, state.time * 290, 26, '#fde047', 6.5, '#f97316');
+
+          // Callout label
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.roundRect(175, E_Y - 46, 265, 28, 8);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚡ 440 A SURGE TO EARTH → BLOWS FUSE!', 307, E_Y - 28);
+        }
+
+        // C. Electric Shock Path THROUGH BODY TO GROUND (when no earth wire!)
+        if (phys.isShock) {
+          const shockPath = [
+            [144, L_Y],
+            [510, L_Y],
+            [565, appY + 5],
+            [appX + appW, appY + 5],
+            [appX + appW, 285],
+            [px + jitterX, shoulderY + 6 + jitterY],
+            [px + jitterX, hipY + jitterY],
+            [px - 26 + jitterX, footY - 2],
+            [px, floorY + 20]
+          ];
+          // Glowing red path along body & casing
+          ctx.save();
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+          ctx.lineWidth = 13;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          shockPath.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+          ctx.stroke();
+          ctx.restore();
+
+          drawFlowParticles(shockPath, state.time * 165, 28, '#fef08a', 6, '#ef4444');
+
+          // Callout badge pointing to body current
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.roundRect(655, 435, 265, 48, 10);
+          ctx.fill();
+          ctx.strokeStyle = '#fecaca';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          const bodyMa = Math.round(phys.bodyCurrent * 1000);
+          ctx.fillText(`CURRENT THROUGH BODY: ${bodyMa} mA`, 787, 456);
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '11px Inter, sans-serif';
+          ctx.fillText('Flowing from Live Case → Body → Ground!', 787, 474);
+        }
+
+        ctx.restore();
+      }
+
+      // --- Animation Loop ---
+      let rafId = null;
+      function tick(ts) {
+        if (!state.lastTs) state.lastTs = ts;
+        const dt = Math.min((ts - state.lastTs) / 1000, 0.05);
+        state.lastTs = ts;
+        state.time += dt;
+
+        // Smooth arm animation
+        const targetArm = state.personTouching ? 1 : 0;
+        state.armProgress += (targetArm - state.armProgress) * Math.min(1, dt * 12);
+
+        // Fuse melting progression when earth surge is active
+        const phys = computePhysics();
+        if (phys.isEarthSurge && !state.fuseBlown) {
+          if (!state.fuseMelting) {
+            state.fuseMelting = true;
+            updateUI();
+          }
+          state.fuseHeat += dt / FUSE_MELT_DURATION;
+          if (state.fuseHeat >= 1) {
+            state.fuseHeat = 1;
+            state.fuseMelting = false;
+            state.fuseBlown = true;
+            playPopSound();
+            updateUI();
+          }
+        } else {
+          if (state.fuseMelting) {
+            state.fuseMelting = false;
+            updateUI();
+          }
+          state.fuseHeat = Math.max(0, state.fuseHeat - dt * 2);
+        }
+
+        drawScene();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // --- Event Listeners ---
+      btnPower.addEventListener('click', () => {
+        ensureAudio();
+        state.powerOn = !state.powerOn;
+        updateUI();
+      });
+
+      btnEarth.addEventListener('click', () => {
+        ensureAudio();
+        state.earthConnected = !state.earthConnected;
+        updateUI();
+      });
+
+      btnFault.addEventListener('click', () => {
+        ensureAudio();
+        state.faultActive = !state.faultActive;
+        updateUI();
+      });
+
+      btnTouch.addEventListener('click', () => {
+        ensureAudio();
+        state.personTouching = !state.personTouching;
+        updateUI();
+      });
+
+      btnReplaceFuse.addEventListener('click', () => {
+        ensureAudio();
+        state.fuseBlown = false;
+        state.fuseMelting = false;
+        state.fuseHeat = 0;
+        updateUI();
+      });
+
+      document.querySelectorAll('.res-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ensureAudio();
+          state.bodyR = Number(btn.dataset.res);
+          updateUI();
+        });
+      });
+
+      btnSound.addEventListener('click', () => {
+        state.soundOn = !state.soundOn;
+        elSoundIcon.textContent = state.soundOn ? '🔊' : '🔇';
+        elSoundLabel.textContent = state.soundOn ? 'Sound On' : 'Muted';
+        if (!state.soundOn) updateShockHum(false);
+        else updateUI();
+      });
+
+      // Presets
+      document.getElementById('presetNormal').addEventListener('click', () => {
+        ensureAudio();
+        state.powerOn = true;
+        state.earthConnected = true;
+        state.faultActive = false;
+        state.personTouching = true;
+        state.fuseBlown = false;
+        state.fuseMelting = false;
+        state.fuseHeat = 0;
+        updateUI();
+      });
+
+      document.getElementById('presetShock').addEventListener('click', () => {
+        ensureAudio();
+        state.powerOn = true;
+        state.earthConnected = false;
+        state.faultActive = true;
+        state.personTouching = true;
+        state.fuseBlown = false;
+        state.fuseMelting = false;
+        state.fuseHeat = 0;
+        updateUI();
+      });
+
+      document.getElementById('presetProtected').addEventListener('click', () => {
+        ensureAudio();
+        state.powerOn = true;
+        state.earthConnected = true;
+        state.faultActive = true;
+        state.personTouching = true;
+        state.fuseBlown = false;
+        state.fuseMelting = false;
+        state.fuseHeat = 0;
+        updateUI();
+      });
+
+      document.getElementById('resetAllBtn').addEventListener('click', () => {
+        state.powerOn = true;
+        state.earthConnected = true;
+        state.faultActive = false;
+        state.personTouching = false;
+        state.bodyR = 1000;
+        state.fuseBlown = false;
+        state.fuseMelting = false;
+        state.fuseHeat = 0;
+        updateUI();
+      });
+
+      // Direct Canvas Click Interactions
+      canvas.addEventListener('click', (e) => {
+        ensureAudio();
+        const rect = canvas.getBoundingClientRect();
+        const dpr = canvas.width / rect.width;
+        const cx = (e.clientX - rect.left) * dpr;
+        const cy = (e.clientY - rect.top) * dpr;
+
+        const scale = Math.min(canvas.width / W, canvas.height / H);
+        const ox = (canvas.width - W * scale) / 2;
+        const oy = (canvas.height - H * scale) / 2;
+
+        const lx = (cx - ox) / scale;
+        const ly = (cy - oy) / scale;
+
+        const inBox = (b) => lx >= b.x && lx <= b.x + b.w && ly >= b.y && ly <= b.y + b.h;
+
+        if (inBox(hitboxes.switch)) {
+          state.powerOn = !state.powerOn;
+          updateUI();
+        } else if (inBox(hitboxes.earth)) {
+          state.earthConnected = !state.earthConnected;
+          updateUI();
+        } else if (inBox(hitboxes.person)) {
+          state.personTouching = !state.personTouching;
+          updateUI();
+        } else if (inBox(hitboxes.appliance)) {
+          state.faultActive = !state.faultActive;
+          updateUI();
+        }
+      });
+
+      // Resize handling
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        drawScene();
+      });
+
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        updateUI();
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(tick);
+      });
+
+      // Fallback immediate init in case load already fired
+      resizeCanvas();
+      updateUI();
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
